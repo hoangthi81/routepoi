@@ -2,39 +2,37 @@
 
 **Natural-language itinerary planning grounded in geospatial analysis and route optimization.**
 
-Thủ Đức area, Ho Chi Minh City, Vietnam (12 wards in the study area) · GIS capstone · Team project · 2026  
-**My contribution:** Agentic AI language interaction · Algorithm development · WebGIS interface · Testing and coordination
+Thủ Đức area, Ho Chi Minh City, Vietnam · 12 wards in the study area · GIS capstone · Team project · 2026
 
-A traveler may ask, *"From Binh Trieu Market to Nong Lam University, stop at a gas station, a restaurant and a pharmacy in that order."* The useful answer is not a disconnected list of nearby places: it is an itinerary with suitable stops, a preserved sequence and a transparent estimate of the additional travel cost.
+## Project overview
 
-RoutePOI connects these decisions in one WebGIS. A Vietnamese-language assistant interprets a request and coordinates geospatial tools; network routing and spatial optimization compute the result, and the map provides the geographic context for reviewing it.
+A traveler planning several stops along a journey needs more than a list of nearby places. The stops should fit the intended route, satisfy personal preferences and detour limits, and follow any required order without imposing unnecessary travel costs.
 
-<p align="center">
-  <img src="demo-agentic-route.png" alt="Documented Vietnamese-language Agentic AI assistant producing a multi-stop itinerary with three requested POI categories and a mapped route." width="850" />
-</p>
-<p align="center"><em>Original final presentation capture, 2 December 2026: the Hybrid Auto assistant selected a gas station, restaurant and pharmacy in the requested order, with a modeled 15.3 km / 32-minute route. Map: © OpenStreetMap contributors.</em></p>
+RoutePOI addresses these decisions in a single WebGIS. It combines road-network analysis, multi-criteria POI recommendation and itinerary optimization with a Vietnamese-language Agentic AI assistant. Users can plan their journey directly on the map or describe what they need in natural language.
 
-## From a travel request to an executable itinerary
+The central design is to separate **what the user wants** from **how the itinerary is computed**:
 
-The system addresses three coupled decisions: **which places are suitable**, **which stops and order reduce travel cost**, and **how to turn a conversational request into a validated spatial result**.
+- Discover suitable POIs along the route using metric corridors and network-based detour costs.
+- Choose stops and optimize their sequence according to the user's constraints, including mandatory visit order.
+- Interpret conversational requests, coordinate GIS tools and explain their computed results.
 
-- **Route-aware discovery:** candidate points are searched along a corridor around the planned route, rather than solely around the current position. Road-network detour costs provide a more meaningful basis for recommending a stop than geometric distance alone.
-- **Constraint-aware itinerary planning:** fixed stops and ordered categories are different optimization problems. RoutePOI combines multi-criteria ranking, exact dynamic programming for bounded problems, and heuristic search for larger itineraries.
-- **Grounded language interaction:** the assistant interprets the request, resolves ambiguities and coordinates a sequence of tools; route geometry, distances and travel-time estimates come from routing services rather than being invented by the language model.
+Rather than relying on the language model to estimate distances or generate routes, RoutePOI delegates spatial decisions to the routing and optimization components. The project evaluates how established methods can work together in an interactive, constraint-aware planning system.
 
 ## My contribution
 
-My work spanned the Agentic AI language interaction, algorithms, WebGIS interface, testing and project coordination.
+I contributed to the **Agentic AI language layer, algorithm and WebGIS development, testing and project coordination**.
 
-**Natural-language understanding and response.** I worked on the Agentic AI's natural-language layer: helping it interpret Vietnamese travel requests, identify the user's intent and constraints, and generate understandable responses based on the computed results. This includes interaction around missing or ambiguous information. This connects the assistant with the system's spatial functions rather than treating it as a standalone chatbot.
+| Area | Contribution |
+| :--- | :--- |
+| Agentic AI | Worked on Vietnamese natural-language understanding and response generation, connecting travel intent and constraints to spatial tool results. |
+| Algorithms and interface | Contributed to the algorithmic and interactive WebGIS components used for POI recommendations and itinerary planning. |
+| Testing and coordination | Helped coordinate development and test the interaction between language processing, algorithms and the interface, including ambiguous requests and routing behavior. |
 
-**Algorithms and WebGIS.** I contributed to the algorithmic and interface work through which route-aware POI recommendations and itinerary planning are delivered to users. The project combines measurable spatial criteria, route optimization and an interactive map where results can be examined and adjusted.
-
-**Testing and coordination.** I participated in testing and coordinating the project, including checking that the algorithm, conversational flow and interface work together. The reported comparative experiments and regression results below are team outcomes, not exclusively my individual work.
+The comparative experiments, benchmarks and field validation below are team outcomes.
 
 ## System architecture
 
-The assistant and map interface share a geospatial backend. The AI layer interprets and plans requests; deterministic tools perform retrieval, spatial ranking, optimization and validation.
+The React WebGIS and conversational assistant share a FastAPI backend. The AI layer interprets requests and plans tool calls; the spatial layer retrieves places, ranks candidates, optimizes stops and calculates routes. Validation then checks the spatial outputs before the assistant explains them.
 
 ```mermaid
 flowchart LR
@@ -44,101 +42,115 @@ flowchart LR
     G --> R["Valhalla / OSRM"]
 ```
 
-The system supports Gemini and Ollama through a Hybrid Auto provider mode. The local SQLite FTS5 index supports place lookup with Photon, Nominatim and Overpass as online fallbacks. **Valhalla** computes route geometry and directed cost matrices from the road network; **OSRM** provides a routing fallback. The network is treated as a directed graph, so the cost from A to B may differ from B to A. Valhalla uses its motor-scooter profile for motorbike requests; the OSRM fallback maps that mode to driving, so the estimates need not be equivalent. Local language-model inference or local place search does not imply that the entire application works offline.
+Place search uses a local OpenStreetMap index with SQLite FTS5, supported by online geocoding and POI services. **Valhalla** computes routes and directed cost matrices, with **OSRM** as a routing fallback. Gemini and Ollama provide the language-model layer.
 
-## Spatial and computational methods
+A directed cost matrix matters because road restrictions and travel profiles can make the cost from A to B different from B to A. All optimization is performed on the available network costs and candidate set.
 
-### Corridor search and multi-criteria POI ranking
+## Spatial analysis & route optimization
 
-The base route is projected from WGS 84 into UTM zone 48N (EPSG:32648) to construct a metric search corridor. Default corridor radii are mode-dependent: 2,500 m for cars, 1,800 m for motorbikes, 1,400 m for bicycles and 1,000 m for walking. The candidate sampling stage limits the number of network-cost calls; candidates exceeding the user's detour limit are excluded.
+### Route-aware POI recommendation
 
-For a candidate stop $p$, the estimated additional travel time is:
+The base route is projected from WGS 84 into UTM zone 48N (EPSG:32648) to construct a metric search corridor. Default radii adapt to the travel mode:
+
+| Car | Motorbike | Bicycle | Walking |
+| :---: | :---: | :---: | :---: |
+| 2,500 m | 1,800 m | 1,400 m | 1,000 m |
+
+The spatial filter identifies nearby candidates; sampling limits network-cost calls before detour calculations and ranking. For a candidate stop $p$, the estimated additional travel time is:
 
 ```math
 \Delta T(p) = T(A,p) + T(p,B) - T(A,B)
 ```
 
-Travel-time and distance detours, together with distance to the route, support two distinct multi-criteria methods:
+Candidates that exceed the user's modeled detour limit are excluded. Travel-time detour, distance detour and proximity to the route then support two ranking methods:
 
-| Method | Purpose |
+| Method | Application |
 | :--- | :--- |
-| Weighted Sum Model (WSM) | Combine normalized criteria with strategy-dependent weights; straightforward to interpret. |
-| TOPSIS | Rank candidates by relative closeness to an ideal solution; provides an alternative aggregation approach. |
+| Weighted Sum Model (WSM) | Default ranking using normalized criteria and strategy-dependent weights; straightforward to interpret. |
+| TOPSIS | Alternative ranking based on relative closeness to an ideal solution. |
 
-In the final Nong Lam University–Gigamall motorbike scenario, the map displayed **104 POIs** and the ranked list contained five coffee shops within a five-minute detour limit. WSM and TOPSIS produced the same rank order for these five candidates; this is one controlled example, not proof that the two methods always agree.
+The two methods allow the project to examine how multi-criteria aggregation affects recommendations rather than assuming a single ranking rule is always preferable.
 
-<p align="center">
-  <img src="demo-poi-ranking.png" alt="RoutePOI map with corridor POIs, route alternatives and a five-minute detour limit, showing five ranked recommendations." width="850" />
-</p>
-<p align="center"><em>Original final presentation capture: route corridor and WSM-ranked POIs. Costs and rankings are model-generated estimates, not observed travel times. Map: © OpenStreetMap contributors.</em></p>
+### Multi-stop itinerary planning
 
-### Itinerary optimization
+Selecting one POI from each requested category and reordering already-selected stops are different optimization problems. The system chooses the method that fits the request.
 
-Different user requests require different computational strategies:
+| Planning problem | Algorithm or rule |
+| :--- | :--- |
+| Ordered categories with several candidate POIs | Layered-graph Optimal Sequenced Route (OSR) dynamic programming selects one candidate per category under directed matrix costs. |
+| Flexible category order | Bitmask DP extension compares feasible group sequences when reordering is allowed; documented scope: up to six groups with up to five candidates each. |
+| 2–10 fixed stops, flexible order | Held–Karp dynamic programming finds an exact optimum on the supplied matrix. |
+| More than 10 fixed stops | Cheapest Insertion + 2-Opt provides a scalable heuristic without a global optimality guarantee. |
+| Mandatory visit order | Preserve the user's sequence rather than treating it as an optional optimization objective. |
 
-| Planning problem | Algorithm | Application |
+These methods work at different stages: POI ranking narrows suitable choices, OSR DP selects stops from categories, and fixed-stop optimization adjusts the sequence when the request allows it. Exact solutions remain conditional on the candidate set and directed cost matrix, not actual observed travel times.
+
+## Agentic AI & fallback logic
+
+The conversational workflow converts Vietnamese travel requests into structured intent: origin and destination, stop categories, travel mode, visit order and detour limits. The planner coordinates the required GIS tools and the response generator explains the resulting itinerary. Ambiguous locations or missing information can trigger clarification. The validator checks coordinates, geometry and required attributes against the tool outputs.
+
+The system uses **Hybrid Auto** to combine cloud and local language-model providers, while routing, POI retrieval and optimization each have their own recovery rules.
+
+| Decision or failure condition | Primary behavior | Fallback or constraint |
 | :--- | :--- | :--- |
-| Fixed stops, flexible order | Held–Karp dynamic programming | Exact optimum on the supplied cost matrix for up to 10 fixed stops. |
-| Larger fixed-stop itinerary | Cheapest Insertion + 2-Opt | Scalable heuristic for more than 10 stops; no global optimality guarantee. |
-| Ordered categories with several candidate POIs | Layered-graph optimal sequenced route (OSR) dynamic programming | Select one candidate per group in the required order under the directed matrix costs. |
-| Flexible category order | Bitmask DP extension | Compare feasible group sequences when reordering is allowed; the documented scope is up to six groups, with up to five candidates each. |
-| Explicit user-specified order | Preserve the requested order | Do not override a genuine sequencing constraint. |
+| Place retrieval or ambiguity | Local OSM/SQLite FTS5 search | Photon, Nominatim or Overpass as configured; request clarification when ambiguity remains. |
+| No suitable POI | Corridor filtering and WSM/TOPSIS ranking | Exclude candidates outside the modeled detour limit; report an empty result or request clarification. |
+| Routing or matrix service failure | Valhalla road-network service | Try OSRM on supported failures; travel profiles and estimates may differ. |
+| No valid cost matrix, but route calls remain available | Matrix-based itinerary optimization | For at most five fixed POIs, evaluate feasible permutations using route calls. For larger itineraries, preserve the existing order. |
+| Cloud LLM failure in Hybrid Auto | Gemini | Fall back to local Ollama when supported and available. |
+| Invalid or unavailable spatial output | Validate tool results | Return the actual tool status instead of presenting an unverified route or silently relaxing a mandatory constraint. |
 
-The techniques complement each other: OSR DP chooses candidates from categories, while Held–Karp or Cheapest Insertion + 2-Opt optimizes the ordering of already-selected points. An exact solution is exact for the supplied directed cost matrix and candidate set, not necessarily actual travel time.
+The fallback policies preserve usable behavior without implying that all alternatives have identical quality or optimization guarantees. For example, Valhalla uses a motor-scooter profile for motorbike requests, while the OSRM fallback maps that mode to driving. Local LLM inference and place search do not make the entire application offline.
 
-## Algorithm selection and fallback rules
+## Experimental results
 
-The system selects its computational path according to the request and the availability of valid data. This separation prevents a failed external service or unsupported optimization case from automatically becoming a fabricated result.
-
-| Situation | Primary behavior | Fallback or limit |
-| :--- | :--- | :--- |
-| Missing or ambiguous place names | Resolve places with local OSM search and configured geocoding providers | Ask the user to clarify when several matches remain or parameters are missing. |
-| Route or matrix calculation | Valhalla road-network service | Try OSRM on supported failures; its travel profiles and results can differ. |
-| Candidate POI search | Metric corridor, detour limits, WSM or TOPSIS ranking | Exclude candidates outside the user's modeled detour constraint; return a clear failure or clarification when no acceptable stop is available. |
-| Ordered POI categories | Layered OSR DP | Preserve mandatory category order; flexible order uses the bitmask extension when allowed. |
-| Fixed POIs with flexible order | Held–Karp for 2–10 POIs; Cheapest Insertion + 2-Opt above 10 | If no valid matrix is available but routes can still be calculated, enumerate feasible permutations for at most five POIs; preserve the existing order for larger cases. |
-| LLM provider failure | Gemini in Hybrid Auto | Fall back to local Ollama for supported error conditions if available. |
-| Invalid or ungrounded output | Validate coordinates, geometry and required attributes before responding | Return the actual tool status; avoid claiming a valid route or relaxing mandatory constraints without authorization. |
-
-The thresholds are engineering decisions in this project, not universal theoretical limits. Fallbacks preserve usable behavior where possible, but can reduce optimization guarantees or quality.
-
-## Conversational grounding and validation
-
-The AI workflow separates language interpretation from tool execution. Intent extraction identifies locations, stop categories, mode, sequence and detour constraints. Ambiguous places or missing inputs can lead to clarification. A planner selects and coordinates GIS tools, and a route validator checks the computed result before it is presented.
-
-For example, the final presentation documents an ambiguous **Suối Tiên** request. The assistant displayed alternatives and asked for confirmation before calculating a route; the subsequent coffee stop added a modeled **3.2 minutes**, within the five-minute limit. However, it selected a car when the vehicle type had not been explicitly confirmed. This is a concrete example of both grounded interaction and a remaining intent-resolution issue.
-
-## Experimental evaluation
-
-The supplied v5 archive includes a structured phase-two evaluation, raw test-result tables and regression summaries. The following figures are from those recorded artifacts (not a new independent execution).
+The RoutePOI v5 archive records a phase-two evaluation covering spatial analysis, optimization, conversational behavior and system integration. The results below are reported from those artifacts, not a new independent execution.
 
 | Evaluation | Reported result |
 | :--- | :--- |
-| Backend regression | **312/312 passing** after fixes |
+| Backend regression after fixes | **312/312 passing** |
 | POI recommendation and spatial analysis | **33/33 passing** across synchronous, asynchronous and live-routing cases |
 | Itinerary optimization and routing | **19/19 passing** across synchronous, asynchronous and live-routing cases |
-| Gemini vs. local Ollama, pre-fix | **12/16** scenarios passed for each model |
-| Hybrid Auto, representative subset | **5/6** scenarios passed; not directly comparable to the full 16-case model evaluation |
-| Mocked failure and safety cases | **4/4 passing** in the defined scenarios |
-| REST API / frontend HTML integration | **8/8 passing**; **5 browser UI interaction cases blocked** by the test environment |
+| Gemini and local Ollama, pre-fix | **12/16** scenarios passed for each model |
+| Hybrid Auto, representative subset | **5/6** passing; not directly comparable to the 16-case model evaluation |
+| Mocked failure and safety scenarios | **4/4 passing** |
+| REST API / frontend HTML integration | **8/8 passing**; five browser UI interaction cases blocked by the test environment |
 
-Three results are particularly informative:
+### Comparative findings
 
-- **Ranking sensitivity:** the outlier experiment documented a WSM rank reversal after adding an extreme-cost candidate, while TOPSIS retained its order in that specific scenario. This demonstrates why comparing aggregation methods is useful; it does not establish that TOPSIS is universally superior.
-- **Computational trade-off:** at 10 fixed stops the recorded Held–Karp solver median was **5.71 ms**; at 12 stops, the heuristic median was **0.19 ms** versus **34.07 ms** for Held–Karp on the benchmark matrix. These are solver-only timings, not end-to-end route latency.
-- **AI latency and correctness:** the paired pre-fix 16-case evaluation recorded Gemini and Ollama at the same pass count but median latencies of **2.81 s** and **13.27 s**, respectively, in the stated environment. Targeted fixes addressed additional issues; this is not a claim of perfect post-fix performance.
+- **Ranking sensitivity.** Adding an extreme-cost candidate caused a WSM rank reversal while TOPSIS retained its ranking in the documented outlier experiment. This demonstrates the value of comparing ranking methods, not that TOPSIS is universally superior.
+- **Optimization efficiency.** At 10 fixed stops, the recorded Held–Karp solver median was 5.71 ms. At 12 stops, Cheapest Insertion + 2-Opt took a median of 0.19 ms versus 34.07 ms for Held–Karp on the benchmark matrix. These are solver-only timings, not end-to-end routing latency.
+- **Language-model trade-offs.** In the paired pre-fix evaluation, Gemini and Ollama had the same pass count but median latencies of 2.81 s and 13.27 s, respectively. Targeted fixes resolved further issues; the evaluation does not establish perfect post-fix performance.
 
-### Route comparison and field validation
+### Route and field validation
 
-The final presentation documented a three-stop case with the same origin, destination, mode and POIs. Reordering reduced the modeled route from **17.4 km / 42 min** to **12.4 km / 32 min** (5 km and 10 minutes less). These are estimated routing costs for one scenario, not observed travel-time savings or an independently established Held–Karp benchmark.
+For the documented three-stop comparison with the same origin, destination, travel mode and POIs, reordering reduced the route estimate from **17.4 km / 42 min to 12.4 km / 32 min**. This represents 5 km and 10 minutes of modeled savings in one scenario, not measured savings or an independent Held–Karp benchmark.
 
-On 1 December 2026, the team compared three modeled routes with processed OsmAnd GPS tracks and verified nine POIs, of which **6/9 matched**. The route-2 estimate of 2.60 km / 8.8 minutes was compared with a processed track of 2.40 km and a movement-time interval of 8.4–9.9 minutes. Differences in GPS recording, travel behavior, POI references and actual road access limited the comparison. The field sample is preliminary and does not establish city-wide accuracy.
+Field checks on 1 December 2026 compared three modeled routes with processed OsmAnd GPS tracks and verified nine POIs, of which six matched. One route was estimated at 2.60 km / 8.8 minutes, compared with a processed track of 2.40 km and an estimated movement-time interval of 8.4–9.9 minutes. GPS recording, travel behavior, POI references and actual road access limited the comparison; the field sample is preliminary.
 
-## Scope and further development
+## Demonstration
 
-RoutePOI is a capstone prototype, not a live commercial navigation service. OpenStreetMap completeness, ambiguous place names, provider availability and differences between predicted and observed travel times affect practical results. Traffic visualization in the supplied build is explicitly **simulated**, not live congestion data.
+The following captures are from the team's final presentation and show the implemented WebGIS, not generated mockups.
 
-The methodological value of the project is the integration and comparative testing of established spatial and optimization methods within an interactive, grounded AI workflow. It does not claim to invent WSM, TOPSIS, dynamic programming or language models.
+### 01 · Route-aware POI recommendation
+
+In the Nong Lam University–Gigamall motorbike scenario, the map displayed 104 POIs. Five coffee shops were ranked within the requested five-minute detour limit. WSM and TOPSIS returned the same rank order for these five candidates in this example.
+
+<p align="center">
+  <img src="demo-poi-ranking.png" alt="RoutePOI map with corridor POIs, route alternatives and five ranked coffee-shop recommendations under a five-minute detour limit." width="850" />
+</p>
+<p align="center"><em>Final presentation capture: spatial corridor and WSM-ranked POIs. Map: © OpenStreetMap contributors.</em></p>
+
+### 02 · Natural-language multi-stop itinerary
+
+A Vietnamese-language request to travel from Binh Trieu Market to Nong Lam University specified a gas station, restaurant and pharmacy in sequence. The Hybrid Auto assistant selected stops in that order and returned a modeled route of **15.3 km / 32 minutes**, with geographic results available for review on the map.
+
+<p align="center">
+  <img src="demo-agentic-route.png" alt="Vietnamese-language Agentic AI assistant producing a multi-stop itinerary with three requested POI categories and a mapped route." width="850" />
+</p>
+<p align="center"><em>Final presentation capture, 2 December 2026: constrained multi-stop itinerary. Map: © OpenStreetMap contributors.</em></p>
+
+A separate Suối Tiên scenario illustrates conversational grounding: the assistant displayed alternative places and asked for confirmation before routing. The suggested coffee stop added a modeled 3.2 minutes, within the five-minute limit. However, it selected a car without explicitly confirming the vehicle type, revealing a remaining intent-resolution issue.
 
 ## Technology stack
 
@@ -148,13 +160,19 @@ The methodological value of the project is the integration and comparative testi
 | :--- | :--- |
 | AI and orchestration | Gemini, Ollama, structured intent, tool planning and validation |
 | Spatial analysis | Shapely, pyproj, corridor buffers, WSM, TOPSIS |
-| Optimization and routing | Held–Karp, Cheapest Insertion + 2-Opt, Layered OSR DP, Valhalla, OSRM |
+| Optimization and routing | Layered OSR DP, Held–Karp, Cheapest Insertion + 2-Opt, Valhalla, OSRM |
 | Data and retrieval | OpenStreetMap, SQLite FTS5, Photon, Nominatim, Overpass |
 | WebGIS and API | React, Leaflet, MapLibre GL, FastAPI, Vite |
-| Testing | pytest, scenario-based comparisons, live-service and integration checks |
+| Testing | pytest, scenario comparisons, live-service and integration checks |
+
+## Scope and further development
+
+RoutePOI is a capstone prototype. OpenStreetMap completeness, ambiguous inputs, service availability and travel-profile differences affect results. Traffic visualization in the supplied build is **simulated**, not live congestion data. Larger field validation, more complete intent clarification and further end-to-end UI testing would help assess performance beyond the documented examples.
+
+The project integrates and comparatively evaluates established spatial and optimization techniques in a grounded AI workflow; it does not claim to invent the underlying algorithms.
 
 ## Evidence and access
 
-Documentation is based on the team's **RoutePOI v5 HCM** archive, the final presentation (slides 14–22: methodology and fallback rules; slides 27–36: demonstrations and field results), and phase-two test reports/results dated 2 December 2026. The two screenshot captures come from final presentation slides 33 and 27, not generated mockups.
+Documentation is based on the team's RoutePOI v5 HCM archive, final presentation (slides 14–22: methodology; slides 27–36: demonstrations and field results), and phase-two test reports dated 2 December 2026. The images come from final presentation slides 27 and 33.
 
-This public repository is a project case study. Application source, API credentials, raw field records, database caches and internal reports are kept private. OpenStreetMap data attribution is retained in the demonstration images.
+This public repository is a case study. Application source code, credentials, raw field records, database caches and internal reports remain private. All route costs and rankings shown are modeled estimates unless otherwise noted.
