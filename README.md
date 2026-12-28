@@ -22,17 +22,9 @@ For example, a request to visit a gas station, restaurant and pharmacy on the wa
 
 RoutePOI follows a **client–server architecture**. Users interact with the map or submit a natural-language request through the frontend. The backend receives requests through a REST API (JSON), coordinates GIS tools and Agentic AI, validates the results, and returns them to the WebGIS for display.
 
-```mermaid
-flowchart TB
-    U["User"] --> F["Frontend<br/>React · Leaflet · Vite"]
-    M["Basemaps<br/>OSM · Google Maps · Esri"] --> F
-    F <-->|REST API / JSON| B["Backend<br/>Python · FastAPI · Uvicorn"]
-    B <--> A["Agentic AI<br/>Gemini · Ollama"]
-    B --> D[("Database<br/>SQLite · FTS5")]
-    B --> G["GIS libraries<br/>Shapely · pyproj"]
-    B --> R["Routing services<br/>Valhalla · OSRM"]
-    B --> S["Data services<br/>Overpass · Photon · Nominatim"]
-```
+<p align="center">
+  <img src="architecture.svg" alt="RoutePOI client–server architecture: user and basemaps connect to the frontend; REST API links it to the backend; Agentic AI, database, GIS libraries, routing and supplementary data services are connected to the backend." width="850" />
+</p>
 
 The frontend manages interaction and map visualization. The backend integrates the local database, spatial analysis libraries, road-network routing and supplementary geodata services. Agentic AI supports the backend's natural-language workflow through Gemini, Ollama or Hybrid Auto mode.
 
