@@ -34,9 +34,9 @@ The project combines complementary methods rather than applying a single algorit
 
 | Planning task | Method | Role in the workflow |
 | :--- | :--- | :--- |
-| Rank suitable POIs | Weighted Sum Model (WSM) / TOPSIS | Combine travel-related criteria through weighted scoring or ranking against an ideal solution. |
+| Rank suitable POIs | Weighted Sum Model (WSM) / TOPSIS | Use WSM as the default weighted ranking and TOPSIS as the alternative ideal-solution approach. |
 | Select one stop per requested category | Layered Optimal Sequenced Route (OSR) DP | Select a POI from each ordered group; use the bitmask extension for flexible category order. |
-| Reorder a small set of fixed stops | Held–Karp DP | Find an exact optimum on the available directed matrix for up to 10 stops. |
+| Reorder a small set of fixed stops | Held–Karp DP | Find an exact optimum on the available directed matrix for 2–10 fixed stops. |
 | Reorder more than 10 fixed stops | Cheapest Insertion + 2-Opt | Obtain a practical heuristic solution without exhaustive search. |
 | Respect a required stop sequence | Constraint preservation | Retain the user's specified visit order. |
 
