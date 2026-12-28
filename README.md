@@ -20,17 +20,21 @@ For example, a request to visit a gas station, restaurant and pharmacy on the wa
 
 ## System architecture
 
-The language model interprets requests and plans tool calls, while the geospatial backend computes routes and travel costs. The assistant uses these results to explain the itinerary.
+RoutePOI follows a **client–server architecture**. Users interact with the map or submit a natural-language request through the frontend. The backend receives requests through a REST API (JSON), coordinates GIS tools and Agentic AI, validates the results, and returns them to the WebGIS for display.
 
 ```mermaid
 flowchart LR
-    U["WebGIS / chat"] --> A["Intent + planner"] --> G["GIS tools"] --> V["Validate + respond"]
-    U -->|Manual tools| G
-    G --> D[("OSM / SQLite")]
-    G --> R["Valhalla / OSRM"]
+    U["User"] --> F["Frontend<br/>React · Leaflet · Vite"]
+    M["Basemaps<br/>OSM · Google Maps · Esri"] --> F
+    F <-->|REST API / JSON| B["Backend<br/>Python · FastAPI · Uvicorn"]
+    B <--> A["Agentic AI<br/>Gemini API · Qwen3 4B via Ollama"]
+    B --> D[("Database<br/>SQLite · FTS5")]
+    B --> G["GIS libraries<br/>Shapely · pyproj"]
+    B --> R["Routing services<br/>Valhalla · OSRM"]
+    B --> S["Supplementary data<br/>Overpass · Photon · Nominatim"]
 ```
 
-The React interface and conversational assistant share a FastAPI backend. A local OpenStreetMap index supports place retrieval, while routing services supply road-network geometry and directed travel-cost matrices.
+The frontend manages interaction and map visualization. The backend integrates the local database, spatial analysis libraries, road-network routing and supplementary geodata services. Agentic AI supports the backend's natural-language workflow through Gemini, Ollama or Hybrid Auto mode.
 
 ## Spatial analysis & optimization
 
@@ -48,7 +52,7 @@ This design separates **which places to visit** from **how to order them**, allo
 
 ## Agentic AI & resilient execution
 
-The assistant extracts locations, travel mode, stop categories, sequence and detour preferences from natural language. A planner coordinates the GIS tools, while a validator checks the spatial results before the response is generated. The assistant can ask for clarification rather than immediately routing to an ambiguous place.
+Intent extraction converts the natural-language request into structured JSON containing locations, travel mode, stop categories, sequence and detour constraints. The planner determines the processing sequence; the orchestrator calls the GIS tools registered for place search, routing, POI recommendation and optimization. The validator checks spatial results and user constraints before the response generator presents the outcome. Ambiguous places can trigger clarification.
 
 | Component | Primary approach | Fallback or decision rule |
 | :--- | :--- | :--- |
@@ -90,10 +94,10 @@ The assistant interprets a Vietnamese travel request, coordinates POI selection 
 
 | Layer | Technologies |
 | :--- | :--- |
-| AI & orchestration | Gemini, Ollama, structured intent and tool planning |
+| AI & orchestration | Gemini API, Qwen3 4B via Ollama, structured intent and tool planning |
 | Spatial & optimization | Shapely, pyproj, WSM, TOPSIS, OSR DP, Held–Karp, 2-Opt |
 | Routing & retrieval | Valhalla, OSRM, OpenStreetMap, SQLite FTS5, Photon, Nominatim, Overpass |
-| WebGIS & API | React, Leaflet, MapLibre GL, FastAPI, Vite |
+| WebGIS & API | React, Leaflet, MapLibre GL, Vite, FastAPI, Uvicorn, REST API |
 | Testing | pytest, scenario-based tests, field validation |
 
 **Languages:** Python · JavaScript/JSX · SQL · HTML · CSS
