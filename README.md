@@ -8,7 +8,7 @@ Thủ Đức, Ho Chi Minh City, Vietnam · GIS capstone · Team project · 2026
 
 Planning a journey with several stops is not simply a search for nearby places. A suitable stop must also fit the route, the travel mode, the user's preferences and any constraints on travel time or visit order.
 
-RoutePOI is a WebGIS that combines **Agentic AI, spatial analysis and route optimization** to solve these decisions in one workflow. Users can describe their travel needs in Vietnamese or interact directly with the map. The system identifies suitable points of interest (POIs), plans an itinerary and explains the result using road-network data.
+RoutePOI is a WebGIS that combines **Agentic AI, spatial analysis and route optimization** to bring these decisions into a single workflow. Users can describe their travel needs in Vietnamese or interact directly with the map. The system identifies suitable points of interest (POIs), plans an itinerary and explains the result using road-network data.
 
 For example, a request to visit a gas station, restaurant and pharmacy on the way to a destination can be translated into a structured spatial problem. The assistant interprets the requested sequence, the GIS tools select stops and calculate the route, and the WebGIS presents the outcome for review.
 
@@ -20,7 +20,7 @@ For example, a request to visit a gas station, restaurant and pharmacy on the wa
 
 ## System architecture
 
-The language model interprets and plans requests; the geospatial backend performs the actual calculations. This separation allows the assistant to respond using computed routes and costs rather than inventing spatial information.
+The language model interprets requests and plans tool calls, while the geospatial backend computes routes and travel costs. The assistant uses these results to explain the itinerary.
 
 ```mermaid
 flowchart LR
@@ -38,10 +38,10 @@ The project combines complementary methods rather than applying a single algorit
 
 | Planning task | Method | Role in the workflow |
 | :--- | :--- | :--- |
-| Rank suitable POIs | WSM / TOPSIS | Weighted scoring by default, with an alternative ideal-solution ranking. |
-| Select one stop per requested category | Layered OSR DP | Choose compatible POIs across the ordered groups; use the bitmask extension when category order is flexible. |
+| Rank suitable POIs | Weighted Sum Model (WSM) / TOPSIS | Combine travel-related criteria through weighted scoring or ranking against an ideal solution. |
+| Select one stop per requested category | Layered Optimal Sequenced Route (OSR) DP | Select a POI from each ordered group; use the bitmask extension for flexible category order. |
 | Reorder a small set of fixed stops | Held–Karp DP | Find an exact optimum on the available directed matrix for up to 10 stops. |
-| Reorder a larger set of stops | Cheapest Insertion + 2-Opt | Obtain a practical heuristic solution without exhaustive search. |
+| Reorder more than 10 fixed stops | Cheapest Insertion + 2-Opt | Obtain a practical heuristic solution without exhaustive search. |
 | Respect a required stop sequence | Constraint preservation | Retain the user's specified visit order. |
 
 This design separates **which places to visit** from **how to order them**, allowing the system to adapt to different travel needs without treating every request as the same optimization problem.
@@ -55,16 +55,16 @@ The assistant extracts locations, travel mode, stop categories, sequence and det
 | Language processing | Gemini in Hybrid Auto | Switch to local Ollama on supported failures when available. |
 | Place search | Local OSM / SQLite FTS5 | Photon, Nominatim or Overpass as configured; clarify ambiguous matches. |
 | Road-network routing | Valhalla | Try OSRM when supported; travel profiles may differ. |
-| Itinerary optimization | Directed cost matrix | If the matrix is unavailable, evaluate feasible permutations through route calls for up to five fixed stops; otherwise preserve the existing order. |
+| Itinerary optimization | Directed cost matrix | If the matrix is unavailable but route calls still work, evaluate feasible permutations for up to five fixed stops; preserve the existing order for larger itineraries. |
 | Unavailable or invalid results | Spatial validation | Report the actual tool status instead of claiming an unverified route. |
 
-These rules help the system degrade gracefully when a provider or input fails. A fallback does not necessarily preserve the original travel profile or optimization guarantee.
+The fallback strategy adapts to service availability while respecting the requested itinerary. Alternative routing profiles and reduced optimization can produce different estimates.
 
 ## Validation & practical application
 
 The team evaluated POI ranking methods, exact and heuristic optimization, cloud and local language models, service failures, and the integration between AI and GIS. Preliminary field checks used GPS tracks and POI observations to compare network estimates with actual travel conditions. The work examined both the quality of spatial decisions and the reliability of the conversational workflow.
 
-RoutePOI demonstrates how established spatial and optimization methods can be integrated into a grounded AI system for flexible trip planning. It remains a prototype: travel times are estimates, traffic visualization is simulated, and broader field validation and intent-resolution improvements are future work.
+The prototype connects conversational interaction with network-based travel planning, allowing users to explore practical itineraries and understand the costs of their choices. Travel times are modeled estimates and traffic visualization is simulated.
 
 ## Demonstration
 
@@ -75,7 +75,7 @@ The map shows the planned route, candidate places and a ranked list of suitable 
 <p align="center">
   <img src="demo-poi-ranking.png" alt="RoutePOI map with corridor search and ranked POI recommendations." width="850" />
 </p>
-<p align="center"><em>Original project demonstration: corridor-based POI recommendation. Map: © OpenStreetMap contributors.</em></p>
+<p align="center"><em>Corridor-based POI recommendation. Map: © OpenStreetMap contributors.</em></p>
 
 ### Natural-language itinerary planning
 
@@ -84,7 +84,7 @@ The assistant interprets a Vietnamese travel request, coordinates POI selection 
 <p align="center">
   <img src="demo-agentic-route.png" alt="Agentic AI assistant and WebGIS displaying a multi-stop itinerary." width="850" />
 </p>
-<p align="center"><em>Original project demonstration: Agentic AI-assisted multi-stop planning. Map: © OpenStreetMap contributors.</em></p>
+<p align="center"><em>Agentic AI-assisted multi-stop planning. Map: © OpenStreetMap contributors.</em></p>
 
 ## Technology stack
 
@@ -97,5 +97,3 @@ The assistant interprets a Vietnamese travel request, coordinates POI selection 
 | Testing | pytest, scenario-based tests, field validation |
 
 **Languages:** Python · JavaScript/JSX · SQL · HTML · CSS
-
-The screenshots are from the team's final presentation. This public repository presents the project overview; application source code and internal project data are kept private.
