@@ -16,7 +16,7 @@ For example, a request to visit a gas station, restaurant and pharmacy on the wa
 
 - **Agentic AI:** Contributed to Vietnamese natural-language understanding and response generation, connecting user intent and travel constraints to the computed spatial results.
 - **Algorithms & WebGIS:** Participated in the algorithmic and interface development for POI recommendation and itinerary planning.
-- **Testing & coordination:** Helped test the interaction between AI, routing, optimization and the interface, and coordinated project development.
+- **Testing & orchestration:** Tested the coordination between the natural-language assistant, GIS tools, optimization methods and interface, checking whether the returned itinerary reflected the user's request.
 
 ## System architecture
 
@@ -54,7 +54,7 @@ Intent extraction converts the natural-language request into structured JSON con
 | Itinerary optimization | Directed cost matrix | If the matrix is unavailable but route calls still work, evaluate feasible permutations for up to five fixed stops; preserve the existing order for larger itineraries. |
 | Unavailable or invalid results | Spatial validation | Report the actual tool status instead of claiming an unverified route. |
 
-The fallback strategy adapts to service availability while respecting the requested itinerary. Alternative routing profiles and reduced optimization can produce different estimates.
+The fallback strategy is intended to retain the user's constraints where possible, while making the actual processing status visible. Alternative routing profiles, reduced optimization and unavailable service data can produce different estimates; an estimated or incomplete route is not treated as a verified result.
 
 ## Validation & practical application
 
@@ -91,5 +91,4 @@ The assistant interprets a Vietnamese travel request, coordinates POI selection 
 | Routing & retrieval | Valhalla, OSRM, OpenStreetMap, SQLite FTS5, Photon, Nominatim, Overpass |
 | WebGIS & API | React, Leaflet, MapLibre GL, Vite, FastAPI, Uvicorn, REST API |
 | Testing | pytest, scenario-based tests, field validation |
-
-**Languages:** Python · JavaScript/JSX · SQL · HTML · CSS
+| Languages | Python, JavaScript/JSX, SQL, HTML, CSS |
