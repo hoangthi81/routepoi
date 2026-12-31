@@ -58,9 +58,9 @@ The fallback strategy is intended to retain the user's constraints where possibl
 
 ## Validation & practical application
 
-The team evaluated POI ranking methods, exact and heuristic optimization, cloud and local language models, service failures, and the integration between AI and GIS. Preliminary field checks used GPS tracks and POI observations to compare network estimates with actual travel conditions. The work examined both the quality of spatial decisions and the reliability of the conversational workflow.
+The team evaluated POI ranking methods, exact and heuristic optimization, cloud and local language models, service failures, and the integration between AI and GIS. Preliminary field checks used GPS tracks and POI observations to compare network estimates with actual travel conditions. The work examined both the quality of spatial decisions and the reliability of the conversational workflow. In the final presentation, a three-stop demonstration reduced the modeled journey from 42 to 32 minutes while retaining every chosen stop. Three field itineraries matched six of nine observed POIs; incomplete GPS coverage, route deviations and inconsistent POI information limit generalization.
 
-The prototype connects conversational interaction with network-based travel planning, allowing users to explore practical itineraries and understand the costs of their choices. Travel times are modeled estimates and traffic visualization is simulated.
+The prototype connects conversational interaction with network-based travel planning, allowing users to explore practical itineraries and understand the costs of their choices. Travel times are modeled estimates and traffic visualization is simulated; visit duration, opening hours, service quality and actual congestion are not modeled. The current source snapshot was independently checked with 316 offline regression tests passing, an explicitly skipped live matrix-provider test, and a successful frontend build. Actual live-provider behavior has not been reverified in this audit.
 
 ## Demonstration
 
